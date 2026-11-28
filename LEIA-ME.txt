@@ -1,15 +1,46 @@
-COBRE ESSA! — SERVIDOR DO LOBBY + RANKING ONLINE
+COBRE ESSA! — SERVIDOR COM CONTAS E RANKING PERSISTENTE
 
-Atualize o server.js e package.json no repositório GitHub que já está conectado ao Render.
-O Render fará novo deploy automaticamente. Build: npm install | Start: npm start.
+O QUE ESTA VERSÃO FAZ
+- Cadastro e login com usuário exclusivo (sem nomes repetidos, ignorando maiúsculas/minúsculas).
+- Senhas armazenadas como hash bcrypt; a senha original não é gravada.
+- Token de sessão com validade de 30 dias.
+- Lobby global autenticado: a identidade vem da conta, não de um apelido digitado livremente.
+- Ranking global salvo em PostgreSQL: vitórias, derrotas e partidas.
+- Estatísticas online contabilizadas quando os dois jogadores reportam resultados opostos ao servidor.
+- O banco é criado automaticamente na primeira inicialização.
 
-O servidor oferece:
-- Lobby global, lista de jogadores e desafios.
-- Ranking global em /ranking (apelido e vitórias).
-- O HTML já aponta o ranking para https://cobre-essa-lobby.onrender.com/ranking.
+IMPORTANTE: BANCO POSTGRESQL OBRIGATÓRIO
+Esta versão não usa memória do Render nem arquivo local para guardar contas e ranking. É necessário criar um banco PostgreSQL persistente e configurar DATABASE_URL.
 
-IMPORTANTE SOBRE O RANKING:
-Nesta versão, o ranking fica na memória do serviço. Ele é compartilhado entre todos os jogadores enquanto o processo estiver ativo, mas pode zerar quando o Render reiniciar ou suspender o serviço. Para manter os dados permanentemente, será necessário conectar um banco de dados persistente.
+PASSO A PASSO NO RENDER
+1. No painel do Render, crie um novo PostgreSQL (New > PostgreSQL).
+2. Escolha um nome, região compatível com o serviço Node e um plano adequado. Confira no painel as condições de preço, armazenamento e retenção do plano antes de confirmar.
+3. Depois que o banco estiver pronto, copie o campo Internal Database URL (use a URL interna se o banco e o serviço estiverem no Render).
+4. Abra o serviço Web do Cobre Essa! > Environment.
+5. Adicione DATABASE_URL com o valor Internal Database URL.
+6. Adicione JWT_SECRET com uma chave aleatória forte e privada (pelo menos 64 caracteres). Não coloque essa chave no GitHub, no HTML ou em mensagens públicas.
+7. Salve as variáveis.
 
-SITE:
-Publique o arquivo index.html desta pasta do site no GitHub Pages. Ele usa o servidor Render existente para lobby e ranking.
+ATUALIZAR O SERVIÇO
+- Substitua server.js e package.json no repositório GitHub já conectado ao Render pelos arquivos desta pasta.
+- Build Command: npm install
+- Start Command: npm start
+- Faça commit/push e aguarde o deploy.
+- Abra https://SEU-SERVICO.onrender.com/health. O resultado esperado contém ok:true e database:"connected".
+
+PUBLICAR O JOGO
+- Substitua o index.html do repositório GitHub Pages pelo index.html do pacote atualizado.
+- O jogo usa https://cobre-essa-lobby.onrender.com para API e lobby.
+- Abra o site, crie uma conta e depois entre no lobby. Todos os jogadores precisam usar a nova versão do site.
+
+REGRAS DE CONTA
+- Usuário: 3 a 14 caracteres, letras sem acento, números ou sublinhado.
+- Senha: mínimo 8 caracteres.
+- O usuário é único e não pode ser alterado pelo jogo.
+- Não compartilhe sua senha. Não há recuperação de senha nesta versão; guarde-a em local seguro.
+
+LIMITAÇÕES IMPORTANTES
+- O ranking é persistente no PostgreSQL, inclusive após reinícios do servidor, desde que o banco continue ativo e não seja excluído.
+- As contas antigas/apelidos salvos localmente não são migrados automaticamente; cada pessoa precisará criar uma conta.
+- A partida continua usando conexão P2P entre os navegadores. O servidor recebe os resultados reportados pelos dois clientes; isso reduz registros acidentais, mas não é uma validação anti-trapaça completa, pois a lógica do jogo ainda roda nos dispositivos.
+- Se o banco for removido ou expirar conforme as regras do plano escolhido, os dados poderão ser perdidos. Mantenha backups do banco.
