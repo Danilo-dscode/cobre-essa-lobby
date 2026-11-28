@@ -4,11 +4,27 @@ const { Server } = require('socket.io');
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server, { cors: { origin: '*', methods: ['GET','POST'] } });
+app.use(express.json({ limit: '10kb' }));
 const players = new Map();
 const pending = new Map();
 const matches = new Map();
+// Ranking compartilhado em memória. Para persistência após reinícios, conecte um banco de dados.
+const ranking = new Map();
 app.get('/', (_req,res) => res.send('Cobre Essa! Lobby online.'));
-app.get('/health', (_req,res) => res.json({ok:true, players:players.size}));
+app.get('/health', (_req,res) => res.json({ok:true, players:players.size, ranking:ranking.size}));
+app.get('/ranking', (_req,res) => {
+  const result = Object.fromEntries([...ranking.entries()].sort((a,b) => b[1].vitorias-a[1].vitorias));
+  res.set('Cache-Control','no-store').json(result);
+});
+app.put('/ranking/:uid', (req,res) => {
+  const uid=String(req.params.uid||'').replace(/[^a-zA-Z0-9_-]/g,'').slice(0,80);
+  const nome=String(req.body?.nome||'').trim().replace(/[<>]/g,'').slice(0,14);
+  const vitorias=Math.max(0,Math.min(1000000,Math.floor(Number(req.body?.vitorias)||0)));
+  if(!uid || !nome) return res.status(400).json({ok:false,message:'Apelido e identificador são obrigatórios.'});
+  const anterior=ranking.get(uid);
+  ranking.set(uid,{nome,vitorias:Math.max(anterior?.vitorias||0,vitorias)});
+  res.json({ok:true,...ranking.get(uid)});
+});
 function publish(){
   const list=[...players.entries()].map(([id,p])=>({id,nome:p.nome,status:p.status}));
   io.emit('players',list);

@@ -1,13 +1,15 @@
-COBRE ESSA! — SERVIDOR DO LOBBY
+COBRE ESSA! — SERVIDOR DO LOBBY + RANKING ONLINE
 
-1) Publique esta pasta em um serviço que hospede Node.js (por exemplo, Render Web Service).
-2) Use a pasta com server.js e package.json.
-3) Build Command: npm install
-4) Start Command: npm start
-5) Depois da publicação, copie o endereço HTTPS gerado, por exemplo https://cobre-essa-lobby.onrender.com
-6) Abra Cobre_Essa_Lobby_Global.html e procure LOBBY_URL. Troque https://SEU-SERVIDOR.onrender.com pelo endereço HTTPS real.
-7) Envie o HTML atualizado aos jogadores pelo WhatsApp como Documento. Todos precisam usar o mesmo servidor.
+Atualize o server.js e package.json no repositório GitHub que já está conectado ao Render.
+O Render fará novo deploy automaticamente. Build: npm install | Start: npm start.
 
-O servidor mantém presença e convites em memória. Se reiniciar, a lista de jogadores é zerada. Ele não guarda senhas nem exige cadastro.
+O servidor oferece:
+- Lobby global, lista de jogadores e desafios.
+- Ranking global em /ranking (apelido e vitórias).
+- O HTML já aponta o ranking para https://cobre-essa-lobby.onrender.com/ranking.
 
-IMPORTANTE: O lobby usa Socket.IO; a partida ainda usa PeerJS para a conexão direta entre os dois aparelhos. Redes muito restritivas podem exigir um servidor TURN para retransmitir a partida. O lobby precisa estar publicado para funcionar; abrir o HTML sozinho não cria um servidor público.
+IMPORTANTE SOBRE O RANKING:
+Nesta versão, o ranking fica na memória do serviço. Ele é compartilhado entre todos os jogadores enquanto o processo estiver ativo, mas pode zerar quando o Render reiniciar ou suspender o serviço. Para manter os dados permanentemente, será necessário conectar um banco de dados persistente.
+
+SITE:
+Publique o arquivo index.html desta pasta do site no GitHub Pages. Ele usa o servidor Render existente para lobby e ranking.
