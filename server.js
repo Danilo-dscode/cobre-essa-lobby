@@ -19,6 +19,7 @@ app.use((req,res,next)=>{
   next();
 });
 const authLimiter = rateLimit({windowMs:15*60*1000,max:20,standardHeaders:true,legacyHeaders:false});
+const reportLimiter = rateLimit({windowMs:60*60*1000,max:5,standardHeaders:true,legacyHeaders:false,message:{ok:false,message:'Limite de denúncias atingido. Tente novamente mais tarde.'}});
 
 const PORT = process.env.PORT || 3000;
 const DATABASE_URL = process.env.DATABASE_URL;
@@ -89,6 +90,39 @@ app.get('/api/auth/me', auth, async (req,res) => {
     if (!r.rowCount) return res.status(401).json({ok:false,message:'Conta não encontrada.'});
     res.json({ok:true,user:r.rows[0]});
   } catch (err) { console.error('me:',err); res.status(500).json({ok:false}); }
+});
+
+// Denúncias de jogadores: armazenadas para análise administrativa.
+app.post('/api/reports', auth, reportLimiter, async (req,res) => {
+  try {
+    const username = cleanUsername(req.body?.username);
+    const reason = String(req.body?.reason || '');
+    const details = String(req.body?.details || '').trim();
+    const allowedReasons = new Set(['jogadas_impossiveis','resultado_suspeito','cartas_suspeitas','comportamento','outro']);
+    if (!validUsername(username)) return res.status(400).json({ok:false,message:'Jogador informado é inválido.'});
+    if (!allowedReasons.has(reason)) return res.status(400).json({ok:false,message:'Selecione um motivo válido para a denúncia.'});
+    if (details.length > 500) return res.status(400).json({ok:false,message:'Os detalhes devem ter no máximo 500 caracteres.'});
+
+    const target = await pool.query('SELECT id, username FROM users WHERE lower(username)=lower($1)',[username]);
+    if (!target.rowCount) return res.status(404).json({ok:false,message:'Essa conta não foi encontrada.'});
+    if (String(target.rows[0].id) === String(req.user.sub)) return res.status(400).json({ok:false,message:'Você não pode denunciar sua própria conta.'});
+
+    const duplicate = await pool.query(
+      `SELECT 1 FROM player_reports WHERE reporter_user_id=$1 AND reported_user_id=$2 AND created_at > NOW() - INTERVAL '24 hours' LIMIT 1`,
+      [req.user.sub,target.rows[0].id]
+    );
+    if (duplicate.rowCount) return res.status(409).json({ok:false,message:'Você já enviou uma denúncia contra esse jogador nas últimas 24 horas.'});
+
+    await pool.query(
+      `INSERT INTO player_reports (reporter_user_id, reported_user_id, reason, details)
+       VALUES ($1,$2,$3,$4)`,
+      [req.user.sub,target.rows[0].id,reason,details || null]
+    );
+    res.status(201).json({ok:true,message:'Denúncia enviada. Obrigado por ajudar a manter o jogo justo.'});
+  } catch (err) {
+    console.error('report:',err);
+    res.status(500).json({ok:false,message:'Não foi possível registrar a denúncia agora.'});
+  }
 });
 
 app.get('/api/ranking', async (_req,res) => {
@@ -191,6 +225,17 @@ async function start() {
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
   )`);
   await pool.query('CREATE UNIQUE INDEX IF NOT EXISTS users_username_lower_unique ON users (lower(username))');
+  await pool.query(`CREATE TABLE IF NOT EXISTS player_reports (
+    id BIGSERIAL PRIMARY KEY,
+    reporter_user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    reported_user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    reason VARCHAR(40) NOT NULL CHECK (reason IN ('jogadas_impossiveis','resultado_suspeito','cartas_suspeitas','comportamento','outro')),
+    details VARCHAR(500),
+    status VARCHAR(20) NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','reviewed','dismissed','actioned')),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`);
+  await pool.query('CREATE INDEX IF NOT EXISTS player_reports_created_at_idx ON player_reports (created_at DESC)');
+  await pool.query('CREATE INDEX IF NOT EXISTS player_reports_target_idx ON player_reports (reported_user_id, created_at DESC)');
   server.listen(PORT,'0.0.0.0',()=>console.log(`Cobre Essa! server listening on ${PORT}`));
 }
 start().catch(err=>{console.error('Falha ao iniciar:',err);process.exit(1);});

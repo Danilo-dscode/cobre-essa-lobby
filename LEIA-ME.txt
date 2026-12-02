@@ -1,46 +1,22 @@
-COBRE ESSA! — SERVIDOR COM CONTAS E RANKING PERSISTENTE
+COBRE ESSA! - SERVIDOR ATUALIZADO
 
-O QUE ESTA VERSÃO FAZ
-- Cadastro e login com usuário exclusivo (sem nomes repetidos, ignorando maiúsculas/minúsculas).
-- Senhas armazenadas como hash bcrypt; a senha original não é gravada.
-- Token de sessão com validade de 30 dias.
-- Lobby global autenticado: a identidade vem da conta, não de um apelido digitado livremente.
-- Ranking global salvo em PostgreSQL: vitórias, derrotas e partidas.
-- Estatísticas online contabilizadas quando os dois jogadores reportam resultados opostos ao servidor.
-- O banco é criado automaticamente na primeira inicialização.
+Arquivos:
+- server.js: servidor Express + Socket.IO + autenticação + ranking + denúncias.
+- package.json: dependências e comando de inicialização.
 
-IMPORTANTE: BANCO POSTGRESQL OBRIGATÓRIO
-Esta versão não usa memória do Render nem arquivo local para guardar contas e ranking. É necessário criar um banco PostgreSQL persistente e configurar DATABASE_URL.
+ATUALIZAÇÃO:
+1. Substitua server.js e package.json no projeto do servidor.
+2. Faça commit/push para o repositório conectado ao Render.
+3. O Render fará o deploy. Não apague nem recrie o banco PostgreSQL.
+4. A tabela player_reports é criada automaticamente na inicialização, sem apagar os usuários ou o ranking.
+5. Confira https://cobre-essa-lobby.onrender.com/health e espere database: connected.
 
-PASSO A PASSO NO RENDER
-1. No painel do Render, crie um novo PostgreSQL (New > PostgreSQL).
-2. Escolha um nome, região compatível com o serviço Node e um plano adequado. Confira no painel as condições de preço, armazenamento e retenção do plano antes de confirmar.
-3. Depois que o banco estiver pronto, copie o campo Internal Database URL (use a URL interna se o banco e o serviço estiverem no Render).
-4. Abra o serviço Web do Cobre Essa! > Environment.
-5. Adicione DATABASE_URL com o valor Internal Database URL.
-6. Adicione JWT_SECRET com uma chave aleatória forte e privada (pelo menos 64 caracteres). Não coloque essa chave no GitHub, no HTML ou em mensagens públicas.
-7. Salve as variáveis.
+DENÚNCIAS:
+- O botão aparece na tela de resultado de partidas online quando o adversário é identificado.
+- O envio exige login e registra a denúncia na tabela player_reports.
+- Cada conta pode enviar até 5 denúncias por hora e uma denúncia contra a mesma conta a cada 24 horas.
+- Motivos e detalhes são validados no servidor. Detalhes opcionais: até 500 caracteres.
 
-ATUALIZAR O SERVIÇO
-- Substitua server.js e package.json no repositório GitHub já conectado ao Render pelos arquivos desta pasta.
-- Build Command: npm install
-- Start Command: npm start
-- Faça commit/push e aguarde o deploy.
-- Abra https://SEU-SERVICO.onrender.com/health. O resultado esperado contém ok:true e database:"connected".
-
-PUBLICAR O JOGO
-- Substitua o index.html do repositório GitHub Pages pelo index.html do pacote atualizado.
-- O jogo usa https://cobre-essa-lobby.onrender.com para API e lobby.
-- Abra o site, crie uma conta e depois entre no lobby. Todos os jogadores precisam usar a nova versão do site.
-
-REGRAS DE CONTA
-- Usuário: 3 a 14 caracteres, letras sem acento, números ou sublinhado.
-- Senha: mínimo 8 caracteres.
-- O usuário é único e não pode ser alterado pelo jogo.
-- Não compartilhe sua senha. Não há recuperação de senha nesta versão; guarde-a em local seguro.
-
-LIMITAÇÕES IMPORTANTES
-- O ranking é persistente no PostgreSQL, inclusive após reinícios do servidor, desde que o banco continue ativo e não seja excluído.
-- As contas antigas/apelidos salvos localmente não são migrados automaticamente; cada pessoa precisará criar uma conta.
-- A partida continua usando conexão P2P entre os navegadores. O servidor recebe os resultados reportados pelos dois clientes; isso reduz registros acidentais, mas não é uma validação anti-trapaça completa, pois a lógica do jogo ainda roda nos dispositivos.
-- Se o banco for removido ou expirar conforme as regras do plano escolhido, os dados poderão ser perdidos. Mantenha backups do banco.
+IMPORTANTE:
+- Mantenha DATABASE_URL e JWT_SECRET configurados nas variáveis de ambiente do Render.
+- Não compartilhe JWT_SECRET nem a senha do banco.
